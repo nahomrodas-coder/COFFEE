@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <!-- External stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Inline styles for admin-specific design -->
+    <style>
+        /* CSS Custom Properties for consistent theming */
+        :root {
+            --primary-brown: #8b4513;
+            --dark-brown: #5d2f0a;
+            --gold: #d4af37;
+            --cream: #f5f5DC;
+            --light-gray: #f4f4f4;
+        }
+
+        /* Global body styling */
+        body {
+            margin: 0;
+            padding: 2rem;
+            background: var(--light-gray);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* Main container for content centering */
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Table styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th,
+        td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        /* Table header styling */
+        th {
+            background-color: var(--dark-brown);
+            color: white;
+        }
+
+        /* Row hover effect */
+        tr:hover {
+            background-color: #f9f9f9;
+        }
+
+        /* Header section with logo and logout button */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--gold);
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Logout button styling */
+        .logout {
+            color: #d9534f;
+            text-decoration: none;
+            font-weight: bold;
+            padding: 8px 15px;
+            border: 1px solid #d9534f;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .logout:hover {
+            background: #d9534f;
+            color: white;
+        }
+
+        /* Warning banner for file protocol access */
+        .warning-banner {
+            display: none;
+            background: #ff4444;
+            color: white;
+            text-align: center;
+            padding: 8px 15px;
+            font-size: 0.85rem;
+            position: relative;
+            margin: -2rem -2rem 2rem -2rem;
+            z-index: 5000;
+        }
+
+        .banner-content {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* Close button for warning banner */
+        .close-banner {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            line-height: 1;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Warning banner for file:// protocol users -->
+    <div id="protocol-warning" class="warning-banner">
+        <div class="banner-content">
+            <span>💡 <strong>Note:</strong> Dashboard requires the server: <a href="http://localhost:3005/admin.html"
+                    style="color:white; font-weight:bold;">http://localhost:3005/admin.html</a></span>
+            <button class="close-banner" onclick="dismissBanner()">&times;</button>
+        </div>
+    </div>
+
+    <!-- Script to show warning banner for local file access -->
+    <script>
+        // Check if page is opened via file:// protocol and banner hasn't been dismissed
+        if (window.location.protocol === 'file:' && !localStorage.getItem('bannerDismissedAdmin')) {
+            document.getElementById('protocol-warning').style.display = 'block';
+        }
+        
+        // Function to dismiss banner and remember choice
+        function dismissBanner() {
+            document.getElementById('protocol-warning').style.display = 'none';
+            localStorage.setItem('bannerDismissedAdmin', 'true');
+        }
+    </script>
+
+    <!-- Main content container -->
+    <div class="container">
+        <!-- Header with title and logout -->
+        <div class="header">
+            <h1>Admin Orders</h1>
+            <a href="index.html" class="logout">Logout</a>
+        </div>
+
+        <!-- Search and filter controls -->
+        <div class="controls" style="margin: 20px 0; display: flex; gap: 10px;">
+            <!-- Search input for orders -->
+            <input type="text" id="search-input" placeholder="Search by ID or Email..."
+                style="padding: 10px; border-radius: 5px; border: 1px solid #ddd; flex-grow: 1;">
+            <!-- Status filter dropdown -->
+            <select id="status-filter" style="padding: 10px; border-radius: 5px; border: 1px solid #ddd;">
+                <option value="">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Preparing">Preparing</option>
+                <option value="Out for Delivery">Out for Delivery</option>
+                <option value="Completed">Completed</option>
+                <option value="Cancelled">Cancelled</option>
+            </select>
+        </div>
+
+        <!-- Orders table -->
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Date</th>
+                    <th>User</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="orders-body">
+                <!-- Orders will be dynamically inserted here -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Main application script -->
+    <script>
+        // Determine API base URL based on current protocol
+        const API_BASE = window.location.origin === 'null' || window.location.protocol === 'file:'
+            ? 'http://localhost:3005'  // Local server for file:// access
+            : '';  // Relative path for server access
+        
+        // Global array to store all orders
+        let allOrders = [];
+
+        /**
+         * Fetches orders from the server and displays them
+         */
+        async function loadOrders() {
+            try {
+                // Fetch orders from API
+                const res = await fetch(`${API_BASE}/api/admin/orders`);
+                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                
+                // Parse response and store orders
+                allOrders = await res.json();
+                
+                // Render orders to table
+                renderOrders(allOrders);
+            } catch (err) {
+                // Display error if fetch fails
+                console.error(err);
+                document.getElementById('orders-body').innerHTML = `<tr><td colspan="5" style="text-align:center; color:red; padding: 20px;">Failed to load orders: ${err.message}. Ensure server is running.</td></tr>`;
+            }
+        }
+
+        /**
+         * Renders orders to the table
+         * @param {Array} orders - Array of order objects
+         */
+        function renderOrders(orders) {
+            const tbody = document.getElementById('orders-body');
+            
+            // Generate HTML for each order row
+            tbody.innerHTML = orders.map(order => `
+                <tr>
+                    <td>#${order.id}</td>
+                    <td>${order.date}</td>
+                    <td>${order.user || 'Guest'}</td>
+                    <td>${order.total} birr</td>
+                    <td>
+                        <!-- Status dropdown for each order -->
+                        <select onchange="updateStatus(${order.id}, this.value)" style="padding: 5px; border-radius: 3px; border: 1px solid #ddd;">
+                            <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                            <option value="Preparing" ${order.status === 'Preparing' ? 'selected' : ''}>Preparing</option>
+                            <option value="Out for Delivery" ${order.status === 'Out for Delivery' ? 'selected' : ''}>Out for Delivery</option>
+                            <option value="Completed" ${order.status === 'Completed' ? 'selected' : ''}>Completed</option>
+                            <option value="Cancelled" ${order.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+                        </select>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        /**
+         * Updates order status via API
+         * @param {number} id - Order ID
+         * @param {string} newStatus - New status value
+         */
+        async function updateStatus(id, newStatus) {
+            try {
+                // Send PATCH request to update status
+                const res = await fetch(`${API_BASE}/api/admin/orders/${id}/status`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                if (res.ok) {
+                    console.log(`Order ${id} updated to ${newStatus}`);
+                } else {
+                    const data = await res.json();
+                    alert('Update failed: ' + (data.message || 'Unknown error'));
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Connection error updating status: ' + err.message);
+            }
+        }
+
+        /**
+         * Filters orders based on search input and status selection
+         */
+        function filterOrders() {
+            // Get search term and status filter values
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            const statusFilter = document.getElementById('status-filter').value;
+
+            // Filter orders based on criteria
+            const filtered = allOrders.filter(order => {
+                const matchesSearch = order.id.toString().includes(searchTerm) ||
+                    (order.user && order.user.toLowerCase().includes(searchTerm));
+                const matchesStatus = statusFilter === '' || order.status === statusFilter;
+                return matchesSearch && matchesStatus;
+            });
+
+            // Render filtered orders
+            renderOrders(filtered);
+        }
+
+        // Add event listeners for search and filter
+        document.getElementById('search-input').addEventListener('input', filterOrders);
+        document.getElementById('status-filter').addEventListener('change', filterOrders);
+
+        // Load orders when page loads
+        loadOrders();
+    </script>
+</body>
+
+</html>

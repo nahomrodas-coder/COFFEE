@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - Goats of Kaffa</title>
+    
+    <!-- Inline styles for login page -->
+    <style>
+        /* CSS Custom Properties for consistent theming */
+        :root {
+            --primary-brown: #8b4513;
+            --dark-brown: #5d2f0a;
+            --gold: #d4af37;
+            --cream: #f5f5DC;
+            --white: #ffffff;
+        }
+
+        /* Center login form vertically and horizontally */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: var(--cream);
+        }
+
+        /* Login card styling */
+        .login-card {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            width: 350px;
+            text-align: center;
+        }
+
+        h2 {
+            color: var(--dark-brown);
+            margin-bottom: 1.5rem;
+        }
+
+        /* Form input group styling */
+        .input-group {
+            text-align: left;
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--dark-brown);
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            box-sizing: border-box;
+            border: 2px solid #eee;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--gold);
+        }
+
+        /* Login button styling */
+        button {
+            width: 100%;
+            padding: 12px;
+            background: var(--gold);
+            color: var(--dark-brown);
+            border: none;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-top: 1rem;
+            transition: transform 0.2s, background 0.3s;
+        }
+
+        button:hover {
+            background: var(--dark-brown);
+            color: var(--gold);
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        /* Error message display */
+        #error {
+            color: #d9534f;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+            min-height: 1.2rem;
+        }
+
+        /* Back to website link */
+        .back-link {
+            display: inline-block;
+            margin-top: 1.5rem;
+            color: var(--primary-brown);
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        /* Warning banner for file protocol access */
+        .warning-banner {
+            display: none;
+            background: #ff4444;
+            color: white;
+            text-align: center;
+            padding: 10px;
+            position: fixed;
+            top: 0;
+            width: 100%;
+            z-index: 1000;
+            font-family: sans-serif;
+        }
+
+        .banner-content {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .close-banner {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Warning banner for server access -->
+    <div id="protocol-warning" class="warning-banner">
+        <div class="banner-content">
+            <span>💡 <strong>Note:</strong> Login requires the server: <a href="http://localhost:3005/login.html"
+                    style="color:white; font-weight:bold;">http://localhost:3005/login.html</a></span>
+            <button class="close-banner" onclick="dismissBanner()">&times;</button>
+        </div>
+    </div>
+
+    <script>
+        // Show warning if accessing via file:// protocol
+        if (window.location.protocol === 'file:' && !localStorage.getItem('bannerDismissed')) {
+            document.getElementById('protocol-warning').style.display = 'block';
+        }
+
+        // Function to dismiss warning banner
+        function dismissBanner() {
+            document.getElementById('protocol-warning').style.display = 'none';
+            localStorage.setItem('bannerDismissed', 'true');
+        }
+    </script>
+
+    <!-- Login form container -->
+    <div class="login-card">
+        <h2>Admin Login</h2>
+        <!-- Email input field -->
+        <div class="input-group">
+            <label for="email">Email</label>
+            <input type="text" id="email" placeholder="Enter your email">
+        </div>
+        <!-- Password input field -->
+        <div class="input-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" placeholder="Enter your password">
+        </div>
+
+        <!-- Login submit button -->
+        <button id="login-btn">Login</button>
+
+        <!-- Error message container -->
+        <div id="error"></div>
+
+        <!-- Back to main website link -->
+        <a href="index.html" class="back-link">&larr; Back to Website</a>
+    </div>
+
+    <!-- Login functionality script -->
+    <script>
+        /**
+         * Performs login authentication with the server
+         */
+        async function performLogin() {
+            // Determine API base URL (localhost for file://, empty for server)
+            const API_BASE = window.location.origin === 'null' || window.location.protocol === 'file:'
+                ? 'http://localhost:3005'
+                : '';
+            
+            // Get form values
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorEl = document.getElementById('error');
+            const btn = document.getElementById('login-btn');
+
+            // Reset error and update button state
+            errorEl.textContent = '';
+            btn.disabled = true;
+            btn.textContent = 'Logging in...';
+
+            try {
+                // Send login request to server
+                const response = await fetch(`${API_BASE}/api/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                // Check if login successful and user is admin
+                if (data.success && data.role === 'admin') {
+                    // Redirect to admin dashboard on successful login
+                    window.location.href = 'admin.html';
+                } else {
+                    // Display error message
+                    errorEl.textContent = data.message || 'Invalid credentials';
+                }
+            } catch (err) {
+                console.error('Login error:', err);
+                errorEl.textContent = 'Could not connect to server. Is it running?';
+            } finally {
+                // Reset button state
+                btn.disabled = false;
+                btn.textContent = 'Login';
+            }
+        }
+
+        // Add click event listener to login button
+        document.getElementById('login-btn').addEventListener('click', performLogin);
+
+        // Allow Enter key to trigger login
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') performLogin();
+        });
+    </script>
+</body>
+
+</html>
